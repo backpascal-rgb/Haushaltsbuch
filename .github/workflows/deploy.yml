@@ -1,4 +1,6 @@
 # Testet die App bei jedem Hochladen und veröffentlicht sie nur, wenn alle Tests bestehen.
+# Diese Datei gehört bei GitHub nach:  .github/workflows/deploy.yml
+# Alle App-Dateien liegen direkt im Hauptverzeichnis (keine Unterordner).
 name: Testen und veröffentlichen
 on:
   push:
@@ -20,7 +22,7 @@ jobs:
         with:
           node-version: 22
       - name: Unit-Tests
-        run: node --test tests/*.test.js
+        run: node --test *.test.js
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -29,7 +31,7 @@ jobs:
           pip install playwright
           python -m playwright install --with-deps chromium
       - name: Durchgehender Test im iPhone-Format
-        run: python tests/e2e.py
+        run: python e2e.py
   deploy:
     needs: test
     runs-on: ubuntu-latest
@@ -41,11 +43,12 @@ jobs:
       - name: Versionsnummer setzen
         run: |
           BUILD="$(date -u +%Y%m%d)-${GITHUB_RUN_NUMBER}"
-          sed -i "s/__BUILD__/${BUILD}/" sw.js js/version.js
+          sed -i "s/__BUILD__/${BUILD}/" sw.js version.js
       - name: Seite zusammenstellen
         run: |
           mkdir _site
-          cp -r index.html styles.css manifest.webmanifest sw.js js icons _site/
+          cp index.html styles.css manifest.webmanifest *.js *.png _site/
+          rm -f _site/*.test.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
