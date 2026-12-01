@@ -1,4 +1,4 @@
-// Reine Berechnungen auf dem Datenstand S (ohne DOM) – getestet in tests/calc.test.js.
+// Reine Berechnungen auf dem Datenstand S (ohne DOM) – getestet in calc.test.js.
 import { shift, monthEnd, lastDay, addDays, today as todayStr } from "./util.js";
 import { DEF_NODAILY } from "./defaults.js";
 export const inDaily = (S, cat) => (S.daily && cat in S.daily ? S.daily[cat] : !DEF_NODAILY.includes(cat));

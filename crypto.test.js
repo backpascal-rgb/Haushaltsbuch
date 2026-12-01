@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { newDataKey, makeMeta, unlockPw, unlockRK, setPassword, encJSON, decJSON, genRK, fmtRK } from "../js/crypto.js";
+import { newDataKey, makeMeta, unlockPw, unlockRK, setPassword, encJSON, decJSON, genRK, fmtRK } from "./crypto.js";
 
 const IT = 1000; // in Tests wenige Runden, damit es schnell geht
 
@@ -25,6 +25,6 @@ test("Manipulierte Daten werden erkannt", async () => {
   await assert.rejects(decJSON(blob, key));
 });
 test("Service Worker kennt alle App-Dateien (sonst fehlen sie offline)", () => {
-  const sw = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-  for (const f of readdirSync(new URL("../js/", import.meta.url))) assert.ok(sw.includes(`"./js/${f}"`), "fehlt in sw.js: " + f);
+  const sw = readFileSync(new URL("./sw.js", import.meta.url), "utf8");
+  for (const f of readdirSync(new URL("./", import.meta.url)).filter(f => f.endsWith(".js") && !f.endsWith(".test.js") && f !== "sw.js")) assert.ok(sw.includes(`"./${f}"`), "fehlt in sw.js: " + f);
 });

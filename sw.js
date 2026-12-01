@@ -3,10 +3,10 @@
 const VERSION = "hb-__BUILD__";
 const FILES = [
   "./", "./index.html", "./styles.css", "./manifest.webmanifest",
-  "./js/main.js", "./js/util.js", "./js/crypto.js", "./js/db.js", "./js/store.js", "./js/defaults.js", "./js/calc.js", "./js/importer.js",
-  "./js/icons.js", "./js/ui.js", "./js/shared.js", "./js/entry.js", "./js/lock.js", "./js/home.js", "./js/list.js", "./js/importview.js",
-  "./js/budget.js", "./js/wealth.js", "./js/settings.js", "./js/version.js",
-  "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"
+  "./main.js", "./util.js", "./crypto.js", "./db.js", "./store.js", "./defaults.js", "./calc.js", "./importer.js",
+  "./icons.js", "./ui.js", "./shared.js", "./entry.js", "./lock.js", "./home.js", "./list.js", "./importview.js",
+  "./budget.js", "./wealth.js", "./settings.js", "./version.js",
+  "./apple-touch-icon.png", "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"
 ];
 
 self.addEventListener("install", e => {

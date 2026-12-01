@@ -6,9 +6,11 @@ Deine Buchungen liegen **nur verschlüsselt auf deinem Gerät**. Bei GitHub lieg
 
 | Ordner/Datei | Wofür |
 |---|---|
-| `index.html`, `styles.css`, `manifest.webmanifest`, `sw.js`, `js/`, `icons/` | die App |
-| `tests/`, `package.json` | automatische Tests (laufen bei GitHub vor jeder Veröffentlichung) |
-| `github-workflow/deploy.yml` | Bauplan für Tests + Veröffentlichung (siehe Schritt 1.4) |
+| `index.html`, `styles.css`, `manifest.webmanifest`, alle `.js`- und `.png`-Dateien | die App |
+| `*.test.js`, `e2e.py`, `package.json` | automatische Tests (laufen bei GitHub vor jeder Veröffentlichung) |
+| `deploy.yml` | Bauplan für Tests + Veröffentlichung, gehört nach `.github/workflows/` |
+
+Alle Dateien liegen **direkt in einem Ordner, ohne Unterordner**. So gehen beim Hochladen per Browser keine Ordner verloren.
 | `ANLEITUNG.md` | diese Anleitung |
 
 ## 1. Bei GitHub veröffentlichen (einmalig, ca. 15 Minuten am Computer)
@@ -17,10 +19,10 @@ Deine Buchungen liegen **nur verschlüsselt auf deinem Gerät**. Bei GitHub lieg
    (Settings → Password and authentication). Wer dein Konto übernimmt, könnte sonst den App-Code verändern.
 2. **+ → New repository**, Name `haushaltsbuch`, **Public**, **Create repository**.
 3. **uploading an existing file** → den **Inhalt** des entpackten Ordners hineinziehen
-   (alle Dateien und die Ordner `js`, `icons`, `tests`, `github-workflow`) → **Commit changes**.
+   (alle Dateien) → **Commit changes**.
 4. Den Bauplan anlegen (Ordner mit Punkt am Anfang lassen sich per Ziehen nicht hochladen):
    **Add file → Create new file**, als Namen genau `.github/workflows/deploy.yml` eintippen,
-   den Inhalt von `github-workflow/deploy.yml` hineinkopieren → **Commit changes**.
+   den Inhalt von `deploy.yml` hineinkopieren → **Commit changes**.
 5. **Settings → Pages** → bei *Source* **GitHub Actions** wählen.
 6. Reiter **Actions** öffnen: Dort läuft „Testen und veröffentlichen“ (ca. 3–5 Minuten).
    Grüner Haken = online unter `https://DEIN-NAME.github.io/haushaltsbuch/`.

@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { freshState } from "../js/store.js";
-import { decodeBytes, parseCSV, findHeader, guessMap, buildRows, classify, ruleKey, learn, rowToEntry } from "../js/importer.js";
-import { parseNum, parseDate } from "../js/util.js";
+import { freshState } from "./store.js";
+import { decodeBytes, parseCSV, findHeader, guessMap, buildRows, classify, ruleKey, learn, rowToEntry } from "./importer.js";
+import { parseNum, parseDate } from "./util.js";
 
 const SPK = `"Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Beguenstigter/Zahlungspflichtiger";"Kontonummer/IBAN";"Betrag";"Waehrung";"Info"
 "DE1";"28.11.26";"28.11.26";"KARTENZAHLUNG";"REWE SAGT DANKE 1234";"REWE Markt GmbH";"DE9";"-45,67";"EUR";"Umsatz gebucht"

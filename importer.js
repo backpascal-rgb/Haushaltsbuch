@@ -1,4 +1,4 @@
-// CSV-Import und automatische Zuordnung (ohne DOM) – getestet in tests/importer.test.js.
+// CSV-Import und automatische Zuordnung (ohne DOM) – getestet in importer.test.js.
 import { norm, has, parseNum, parseDate, fnv } from "./util.js";
 import { KW, GENERIC, OTHER, TR } from "./defaults.js";
 

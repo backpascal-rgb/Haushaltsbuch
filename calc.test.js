@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { freshState, migrate } from "../js/store.js";
-import { balanceAt, balance, netWorth, depotInfo, budgetSummary, carry, freeToday, spentBy, balanceSheet, sums, inMonth } from "../js/calc.js";
+import { freshState, migrate } from "./store.js";
+import { balanceAt, balance, netWorth, depotInfo, budgetSummary, carry, freeToday, spentBy, balanceSheet, sums, inMonth } from "./calc.js";
 
 const E = (o) => ({ id: Math.random().toString(36).slice(2), created: 1, memo: "", ...o });
 function base() {
@@ -81,7 +81,7 @@ test("Heute noch frei: Rest durch verbleibende Tage minus heutige Ausgaben", () 
   assert.equal(freeToday(S, "2026-12-11").rest, 105000);
 });
 test("Vermögensverlauf beginnt beim ersten echten Datenpunkt", async () => {
-  const { netWorthSeries } = await import("../js/calc.js");
+  const { netWorthSeries } = await import("./calc.js");
   const S = base();
   S.entries.push(E({ type: "in", acc: "giro", amount: 1000, cat: "Gehalt", date: "2026-10-03" }));
   const ser = netWorthSeries(S, "2026-12", 12);

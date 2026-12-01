@@ -1,10 +1,10 @@
 """Durchgehender Test im iPhone-Format (Playwright, Chromium).
-Aufruf: python tests/e2e.py [--shots ordner]
+Aufruf: python e2e.py [--shots ordner]
 Optional: Umgebungsvariable CHROME=/pfad/zu/chrome für ein vorhandenes Chrome."""
 import asyncio, os, sys, subprocess, socket, time, tempfile, pathlib
 from playwright.async_api import async_playwright
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parent
 SHOTS = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
 CSV = """"Auftragskonto";"Buchungstag";"Valutadatum";"Buchungstext";"Verwendungszweck";"Beguenstigter/Zahlungspflichtiger";"Kontonummer/IBAN";"Betrag";"Waehrung";"Info"
 "DE1";"28.11.26";"28.11.26";"KARTENZAHLUNG";"REWE SAGT DANKE 1234";"REWE Markt GmbH";"DE9";"-45,67";"EUR";"Umsatz gebucht"

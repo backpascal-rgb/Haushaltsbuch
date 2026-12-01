@@ -8,7 +8,7 @@ import { ui, render, toast, closeDrawer, closeSheet } from "./ui.js";
 import { APP_VERSION } from "./version.js";
 
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const LOGO = `<div class="logo"><img src="icons/icon-192.png" alt="" width="72" height="72"></div>`;
+const LOGO = `<div class="logo"><img src="icon-192.png" alt="" width="72" height="72"></div>`;
 let mode = "unlock", msg = "", pendingRK = null;
 
 export function showLock(m, message) {
