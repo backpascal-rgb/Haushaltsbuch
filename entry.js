@@ -155,7 +155,7 @@ function submitEdit() {
   if (sh.type === "tr") e.to = sh.to; else delete e.to;
   if (sh.splits && sh.type !== "tr") e.splits = sh.splits.map(s => ({ cat: s.cat, amount: s.amount })); else delete e.splits;
   let learned = null;
-  if (o && o.imp && !e.splits && (o.cat !== e.cat || o.type !== e.type)) { learned = learn(S(), o.sign || o.type, o.payee, o.text, e.cat); if (learned) e.rule = learned; }
+  if (o && o.imp && !e.splits && (o.cat !== e.cat || o.type !== e.type)) { learned = learn(S(), o.sign || o.type, o.payee, o.text, e.cat, e.type === "tr" ? ((o.sign || o.type) === "out" ? e.to : e.acc) : undefined); if (learned) e.rule = learned; }
   if (o) S().entries[S().entries.findIndex(x => x.id === o.id)] = e; else S().entries.push(e);
   if (sh.tpl) addTemplate(e);
   save(); closeSheet();

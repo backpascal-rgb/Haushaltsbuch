@@ -1,6 +1,7 @@
 // Reine Berechnungen auf dem Datenstand S (ohne DOM) – getestet in calc.test.js.
 import { shift, monthEnd, lastDay, addDays, today as todayStr } from "./util.js";
 import { DEF_NODAILY } from "./defaults.js";
+import { ruleKey } from "./importer.js";
 export const inDaily = (S, cat) => (S.daily && cat in S.daily ? S.daily[cat] : !DEF_NODAILY.includes(cat));
 
 export const catParts = e => (e.splits && e.splits.length ? e.splits.map(s => [s.cat, s.amount]) : [[e.cat, e.amount]]);
@@ -78,7 +79,33 @@ export function freeToday(S, now = todayStr()) {
 }
 export const reservesMonthly = S => (S.reserves || []).reduce((s, r) => s + Math.round(r.amount / 12), 0);
 
+/* ---------- Fixkosten ---------- */
+// Vergleicht die Fixkosten des Vormonats mit den Buchungen in ym: Was fehlt noch, was ist (z. B. per Import) schon da?
+export function fixStatus(S, ym) {
+  const cur = inMonth(S, ym), prev = inMonth(S, shift(ym, -1)).filter(e => e.fix), used = new Set(), matched = [];
+  const key = e => ruleKey(e.payee || e.memo || "", e.text || "");
+  let open = prev;
+  const pass = same => { open = open.filter(p => { const c = cur.find(x => !used.has(x) && same(p, x)); if (!c) return true; used.add(c); matched.push([p, c]); return false; }); };
+  const alike = (p, x) => x.type === p.type && x.acc === p.acc;
+  pass((p, x) => x.src && x.src === (p.src || p.id));
+  pass((p, x) => alike(p, x) && x.amount === p.amount && key(p) && key(p) === key(x));
+  pass((p, x) => alike(p, x) && x.amount === p.amount && x.cat === p.cat);
+  // Gleicher Empfänger, leicht veränderter Betrag (z. B. Preiserhöhung)
+  pass((p, x) => alike(p, x) && key(p) && key(p) === key(x) && Math.abs(x.amount - p.amount) <= p.amount * 0.25);
+  return { missing: open, matched };
+}
+// Frisch importierte Buchungen übernehmen das Fixkosten-Merkmal vom Vormonat, sonst reißt die Kette ab.
+export function inheritFix(S, ids) {
+  const months = [...new Set(S.entries.filter(e => ids.has(e.id)).map(e => e.date.slice(0, 7)))].sort();
+  for (const ym of months) for (const [, c] of fixStatus(S, ym).matched) if (ids.has(c.id) && c.type !== "tr") c.fix = true;
+}
+
 /* ---------- Bilanz und Statistik ---------- */
+// Monate im Jahr von ym, für die es Buchungen geben kann (ab der ersten Buchung) – Teiler für Durchschnitte.
+export function monthsWithData(S, ym) {
+  const f = (firstDate(S) || ym).slice(0, 7), jan = ym.slice(0, 4) + "-01", from = f > jan ? f : jan;
+  return Math.max(1, +ym.slice(5) - +from.slice(5) + 1);
+}
 export function firstDate(S) { let d = null; for (const e of S.entries) if (!d || e.date < d) d = e.date; return d; }
 export function balanceSheet(S, now = todayStr()) {
   const d0 = firstDate(S); if (!d0) return null;

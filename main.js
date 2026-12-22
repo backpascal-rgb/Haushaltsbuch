@@ -4,7 +4,7 @@ import { app, flush } from "./store.js";
 import { kvGet, kvPut } from "./db.js";
 import { ui, render, go, toast, initToast, closeSheet, sheetOpen, openDrawer, closeDrawer, paintIcons } from "./ui.js";
 import { icon } from "./icons.js";
-import { showLock, lock } from "./lock.js";
+import { showLock, lock, initRestoreState } from "./lock.js";
 import { openNew } from "./entry.js";
 import "./home.js"; import "./list.js"; import "./importview.js"; import "./budget.js"; import "./wealth.js"; import "./settings.js";
 
@@ -56,7 +56,7 @@ function initSW() {
   if (!window.crypto || !crypto.subtle || !window.indexedDB) {
     document.body.innerHTML = '<p style="padding:40px 24px;font:17px -apple-system,system-ui">Dieser Browser unterstützt die nötige Verschlüsselung nicht. Öffne die App über https in Safari.</p>'; return;
   }
-  try { showLock((await kvGet("meta")) ? "unlock" : "setup"); }
+  try { await initRestoreState(); showLock((await kvGet("meta")) ? "unlock" : "setup"); }
   catch (e) { showLock("setup", "Speicher nicht verfügbar (privater Modus?)."); }
   initSW();
 })();

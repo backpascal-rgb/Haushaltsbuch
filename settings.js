@@ -1,7 +1,7 @@
 // Menü-Ansichten: Konten, Kategorien (Farbe/Symbol), Regeln, Vorlagen, Sicherung, Passwort, Datenschutz & Hilfe.
 import { $, esc, fm, today, newId, centsToInput, parseSigned, parseAmt, norm } from "./util.js";
 import { icon, CAT_ICONS } from "./icons.js";
-import { app, save, flush, allCats, meta } from "./store.js";
+import { app, save, flush, allCats, meta, renameCat } from "./store.js";
 import { ACC_KINDS, OTHER, TR, SPLIT, COLOR_NAMES } from "./defaults.js";
 import { balance } from "./calc.js";
 import { kvGet, kvPut } from "./db.js";
@@ -65,16 +65,6 @@ function pickLook(cat) {
   };
   draw();
 }
-function renameCat(t, old, nw) {
-  const s = S();
-  s.cats[t] = s.cats[t].map(c => c === old ? nw : c);
-  if (s.catMeta[old]) { s.catMeta[nw] = s.catMeta[old]; delete s.catMeta[old]; } else s.catMeta[nw] = meta(old);
-  if (t === "out") { if (s.budgets[old]) { s.budgets[nw] = s.budgets[old]; delete s.budgets[old]; } for (const o of Object.values(s.budgetOv)) if (old in o) { o[nw] = o[old]; delete o[old]; } if (s.rollover[old]) { s.rollover[nw] = s.rollover[old]; delete s.rollover[old]; } }
-  s.rules.forEach(r => { if (r.t === t && r.cat === old) r.cat = nw; });
-  s.templates.forEach(x => { if (x.type === t && x.cat === old) x.cat = nw; (x.splits || []).forEach(p => { if (p.cat === old) p.cat = nw; }); });
-  let n = 0; s.entries.forEach(e => { if (e.type !== t) return; if (e.cat === old) { e.cat = nw; n++; } (e.splits || []).forEach(p => { if (p.cat === old) { p.cat = nw; n++; } }); });
-  return n;
-}
 registerView("cats", { title: "Kategorien", render(el) {
   const sec = t => `<div class="list">${S().cats[t].map((c, i) => `<div class="li"><button class="lk" data-look="${esc(c)}" aria-label="Farbe und Symbol für ${esc(c)}">${catIcon(c, 40)}</button><input value="${esc(c)}" data-rn="${t}" data-i="${i}" aria-label="Kategorie ${esc(c)} umbenennen" maxlength="40"><button class="x" data-del="${t}" data-i="${i}" aria-label="${esc(c)} entfernen">${icon("trash", 20)}</button></div>`).join("")}
     <div class="li"><button class="lk" data-look="${OTHER}" aria-label="Farbe und Symbol für ${OTHER}">${catIcon(OTHER, 40)}</button><span class="fixed">${OTHER}</span><span></span></div>
@@ -88,13 +78,13 @@ registerView("cats", { title: "Kategorien", render(el) {
     const t = inp.dataset.rn, old = S().cats[t][+inp.dataset.i], nw = inp.value.trim();
     if (!nw || nw === old) { inp.value = old; return; }
     if (exists(nw)) { inp.value = old; return toast("„" + nw + "“ gibt es schon"); }
-    const n = renameCat(t, old, nw); save(); keep(render); toast("Umbenannt" + (n ? " – " + n + " Buchungen angepasst" : ""));
+    const n = renameCat(S(), t, old, nw); save(); keep(render); toast("Umbenannt" + (n ? " – " + n + " Buchungen angepasst" : ""));
   }));
   el.querySelectorAll("[data-del]").forEach(b => b.addEventListener("click", () => {
     const t = b.dataset.del, c = S().cats[t][+b.dataset.i], s = S();
     const n = s.entries.filter(e => e.type === t && (e.cat === c || (e.splits || []).some(p => p.cat === c))).length;
     if (n && !confirm(`„${c}“ wird in ${n} Buchungen verwendet. Diese wandern nach „${OTHER}“. Fortfahren?`)) return;
-    s.cats[t] = s.cats[t].filter(x => x !== c); delete s.budgets[c]; delete s.rollover[c]; for (const o of Object.values(s.budgetOv)) delete o[c];
+    s.cats[t] = s.cats[t].filter(x => x !== c); delete s.budgets[c]; delete s.rollover[c]; if (t === "out") delete s.daily[c]; for (const k of Object.keys(s.kwNames[t])) if (s.kwNames[t][k] === c) delete s.kwNames[t][k]; for (const o of Object.values(s.budgetOv)) delete o[c];
     s.rules = s.rules.filter(r => !(r.t === t && r.cat === c));
     s.entries.forEach(e => { if (e.type !== t) return; if (e.cat === c) e.cat = OTHER; (e.splits || []).forEach(p => { if (p.cat === c) p.cat = OTHER; }); });
     s.templates.forEach(x => { if (x.type === t && x.cat === c) x.cat = OTHER; });
@@ -111,7 +101,7 @@ registerView("cats", { title: "Kategorien", render(el) {
 registerView("rules", { title: "Zuordnungsregeln", render(el) {
   const opt = t => [...allCats(t), TR].map(c => `<option>${esc(c)}</option>`).join("");
   el.innerHTML = `<p class="hint" style="margin-top:0">Enthält Empfänger oder Verwendungszweck das Stichwort, setzt der Import die Kategorie. Regeln entstehen automatisch, wenn du eine Zuordnung korrigierst. Neuere Regeln haben Vorrang.</p>
-    <div class="list">${S().rules.length ? S().rules.map((r, i) => [r, i]).reverse().map(([r, i]) => `<div class="li">${catIcon(r.cat, 32)}<span><b>„${esc(r.k)}“</b> → ${esc(r.cat)}<br><small class="hint" style="margin:0">${r.t === "in" ? "Einnahme" : "Ausgabe"}</small></span><button class="x" data-rd="${i}" aria-label="Regel löschen">${icon("trash", 20)}</button></div>`).join("") : `<p class="hint" style="padding:12px 0">Noch keine eigenen Regeln.</p>`}</div>
+    <div class="list">${S().rules.length ? S().rules.map((r, i) => [r, i]).reverse().map(([r, i]) => `<div class="li">${catIcon(r.cat, 32)}<span><b>„${esc(r.k)}“</b> → ${esc(r.cat)}${r.to ? " (" + esc(accName(r.to)) + ")" : ""}<br><small class="hint" style="margin:0">${r.t === "in" ? "Einnahme" : "Ausgabe"}</small></span><button class="x" data-rd="${i}" aria-label="Regel löschen">${icon("trash", 20)}</button></div>`).join("") : `<p class="hint" style="padding:12px 0">Noch keine eigenen Regeln.</p>`}</div>
     <section class="sec"><h2 class="h2m">Regel anlegen</h2><div class="card stack">
       <label class="field"><span>Stichwort</span><input id="rk" placeholder="z. B. hofladen meier" maxlength="60" autocapitalize="off"></label>
       <div class="grid2"><label class="field"><span>Art</span><select id="rt"><option value="out">Ausgabe</option><option value="in">Einnahme</option></select></label>
@@ -172,9 +162,9 @@ registerView("backup", { title: "Sicherung & Export", async render(el) {
       <div class="grid2"><button class="btn" id="cM">Monat</button><button class="btn" id="cY">Jahr ${esc(y)}</button></div>
       <button class="btn block" id="cA">Alles exportieren</button></div>
     <p class="hint">Wichtig: Löschst du die App vom Home-Bildschirm, sind die Daten auf dem Gerät weg. Dann hilft nur eine Sicherung.</p>`;
-  $("#bMake").addEventListener("click", async () => { const txt = await makeBackup(); if (await shareFile(`haushaltsbuch-sicherung-${today()}.json`, txt, "application/json")) { save(); toast("Sicherung erstellt"); render(); } });
+  $("#bMake").addEventListener("click", async () => { const { text, at } = await makeBackup(); if (await shareFile(`haushaltsbuch-sicherung-${today()}.json`, text, "application/json") && app.S) { S().lastBackup = at; save(); toast("Sicherung erstellt"); render(); } });
   $("#bPick").addEventListener("click", () => $("#bFile").click());
-  $("#bFile").addEventListener("change", e => restoreBackup(e.target.files[0]));
+  $("#bFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; restoreBackup(f); });
   const exp = (list, name) => list.length ? shareFile(name, csvOf(list), "text/csv") : toast("Keine Buchungen in diesem Zeitraum");
   $("#cM").addEventListener("click", () => exp(S().entries.filter(e => e.date.startsWith(ui.month)), `haushaltsbuch-${ui.month}.csv`));
   $("#cY").addEventListener("click", () => exp(S().entries.filter(e => e.date.startsWith(y)), `haushaltsbuch-${y}.csv`));

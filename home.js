@@ -2,7 +2,7 @@
 import { $, esc, fm, fm0, fmS, fmS0, shift, mName, today, monthEnd, parseSigned } from "./util.js";
 import { app, save } from "./store.js";
 import { TR } from "./defaults.js";
-import { inMonth, sums, spentBy, budgetSummary, freeToday, netWorthSeries, balance, accDelta, depotInfo, balanceSheet, firstDate } from "./calc.js";
+import { inMonth, sums, spentBy, budgetSummary, freeToday, netWorthSeries, balance, accDelta, depotInfo, balanceSheet, firstDate, monthsWithData } from "./calc.js";
 import { ui, render, go, toast, registerView, keep } from "./ui.js";
 import { rowHTML, wireRows, catIcon } from "./shared.js";
 import { openNew } from "./entry.js";
@@ -32,7 +32,7 @@ function trend(ym) {
 function tilesHTML(ym) {
   const S_ = S(), pm = shift(ym, -1), y = ym.slice(0, 4), isNow = ym === today().slice(0, 7);
   const cur = sums(inMonth(S_, ym)), prev = sums(inMonth(S_, pm));
-  const yr = sums(S_.entries.filter(e => e.date.slice(0, 4) === y && e.date.slice(0, 7) <= ym)), nMon = +ym.slice(5);
+  const yr = sums(S_.entries.filter(e => e.date.slice(0, 4) === y && e.date.slice(0, 7) <= ym)), nMon = monthsWithData(S_, ym);
   const bs = budgetSummary(S_, ym), T = [];
   if (isNow) { const f = freeToday(S_);
     T.push(f ? `<div class="tile sage"><span class="l">Heute noch frei</span><span class="v num${f.free < 0 ? " bad" : ""}">${esc(fm(f.free))}</span><span class="s"><span class="num">Budget-Rest ${esc(fm0(f.rest))}</span><span>${f.daysLeft} ${f.daysLeft === 1 ? "Tag" : "Tage"} übrig</span></span></div>`

@@ -3,12 +3,15 @@ import { $, esc, fm, dShort, today } from "./util.js";
 import { icon } from "./icons.js";
 import { app, save } from "./store.js";
 import { TR } from "./defaults.js";
-import { decodeBytes, parseCSV, findHeader, guessMap, buildRows, markDup, ruleKey, learn, otherAcc, rowToEntry, allCats } from "./importer.js";
+import { decodeBytes, parseCSV, findHeader, guessMap, buildRows, markDups, linkDups, ruleKey, learn, rowToEntry, allCats } from "./importer.js";
+import { inheritFix } from "./calc.js";
 import { ui, render, go, toast, registerView, keep } from "./ui.js";
 import { accName, catIcon } from "./shared.js";
 
 const S = () => app.S;
 const accOpts = sel => S().accounts.filter(a => a.kind !== "depot").map(a => `<option value="${esc(a.id)}"${a.id === sel ? " selected" : ""}>${esc(a.name)}</option>`).join("");
+
+const toOpts = (own, sel, type) => S().accounts.filter(a => a.id !== own).map(a => `<option value="${esc(a.id)}"${a.id === sel ? " selected" : ""}>${type === "out" ? "nach" : "von"} ${esc(a.name)}</option>`).join("") + `<option value=""${sel ? "" : " selected"}>${type === "out" ? "nach" : "von"} anderem Konto (nicht erfasst)</option>`;
 
 async function start(file, acc) {
   if (!file) return;
@@ -43,31 +46,36 @@ function render_(el) {
     <div class="rows" style="margin-top:12px">${shown.length ? shown.map(([r, i]) => {
       const opts = [...allCats(S(), r.type), TR].map(c => `<option${c === r.cat ? " selected" : ""}>${esc(c)}</option>`).join("");
       const tag = r.pending ? `<span class="tag dup">vorgemerkt</span>` : r.dup ? `<span class="tag dup">${esc(r.dup)}</span>` : r.how === "offen" ? '<span class="tag open">offen</span>' : r.how === "manuell" ? '<span class="tag">geändert</span>' : `<span class="tag ok">${r.how === "Regel" ? "Regel" : "auto"}</span>`;
-      const tr = r.cat === TR ? " · " + (r.type === "out" ? "→ " + accName(otherAcc(S(), I.acc)) : "von " + accName(otherAcc(S(), I.acc))) : "";
+      const tr = r.cat === TR ? " · " + (r.type === "out" ? "→ " : "von ") + accName(r.to) : "";
       return `<div class="irow${r.on ? "" : " off"}"><input type="checkbox" data-on="${i}"${r.on ? " checked" : ""} aria-label="Übernehmen">
         <div><div class="t">${esc(r.payee || r.purpose.slice(0, 60) || "–")} ${tag}</div><small>${esc(dShort(r.date))}${esc(tr)}${r.payee && r.purpose ? " · " + esc(r.purpose.slice(0, 110)) : ""}</small></div>
         <span class="amt num ${r.cat === TR ? "tr" : r.type === "in" ? "in" : ""}">${r.type === "in" ? "+" : "−"}${esc(fm(r.amount))}</span>
-        <div class="isel">${catIcon(r.cat, 30)}<select data-c="${i}" aria-label="Kategorie">${opts}</select></div></div>`; }).join("") : `<p class="empty" style="margin:0">${R.length ? "Nichts in diesem Filter." : "Keine Buchungen erkannt – prüfe die Spalten oben."}</p>`}</div>
+        <div class="isel">${catIcon(r.cat, 30)}<select data-c="${i}" aria-label="Kategorie">${opts}</select>${r.cat === TR ? `<span></span><select data-to="${i}" aria-label="${r.type === "out" ? "Nach Konto" : "Von Konto"}">${toOpts(I.acc, r.to, r.type)}</select>` : ""}</div></div>`; }).join("") : `<p class="empty" style="margin:0">${R.length ? "Nichts in diesem Filter." : "Keine Buchungen erkannt – prüfe die Spalten oben."}</p>`}</div>
     <label class="chk" style="margin:16px 4px 96px"><input type="checkbox" id="iLearn"${I.learn ? " checked" : ""}> Meine Änderungen als Regel für künftige Importe merken</label>
     <div class="ibar"><button class="btn" id="iCancel">Abbrechen</button><button class="btn pri" id="iGo"${nOn ? "" : " disabled"}>${nOn} importieren</button></div>`;
   el.querySelectorAll("[data-m]").forEach(s => s.addEventListener("change", () => { const v = s.value; I.map[s.dataset.m] = v === "sh" ? "sh" : +v; I.rows = buildRows(S(), I); render(); }));
   el.querySelectorAll("[data-s]").forEach(b => b.addEventListener("click", () => { I.show = b.dataset.s; render(); }));
   el.querySelectorAll("[data-on]").forEach(c => c.addEventListener("change", () => { R[+c.dataset.on].on = c.checked; keep(render); }));
   el.querySelectorAll("select[data-c]").forEach(s => s.addEventListener("change", () => {
-    const r = R[+s.dataset.c]; r.cat = s.value; r.how = "manuell"; r.changed = true; r.rule = null; markDup(S(), I, r);
+    const r = R[+s.dataset.c]; r.cat = s.value; r.how = "manuell"; r.changed = true; r.rule = null;
     const k = ruleKey(r.payee, r.purpose); let n = 0;
-    if (k) for (const o of R) if (o !== r && o.type === r.type && o.how === "offen" && ruleKey(o.payee, o.purpose) === k) { o.cat = r.cat; o.how = "manuell"; o.changed = true; n++; }
+    if (k) for (const o of R) if (o !== r && o.type === r.type && o.how === "offen" && ruleKey(o.payee, o.purpose) === k) { o.cat = r.cat; o.to = r.to; o.how = "manuell"; o.changed = true; n++; }
+    markDups(S(), I, R);
     keep(render); if (n) toast(n + " weitere von „" + k + "“ ebenfalls zugeordnet");
+  }));
+  el.querySelectorAll("select[data-to]").forEach(s => s.addEventListener("change", () => {
+    const r = R[+s.dataset.to]; r.to = s.value; r.how = "manuell"; r.changed = true; r.rule = null; markDups(S(), I, R); keep(render);
   }));
   $("#iLearn").addEventListener("change", e => { I.learn = e.target.checked; });
   $("#iCancel").addEventListener("click", () => { ui.imp = null; render(); });
   $("#iGo").addEventListener("click", () => {
     const todo = R.filter(r => r.on), now = Date.now(), learned = new Set(); let n = 0;
     for (const r of todo) {
-      if (I.learn && r.changed) { const k = learn(S(), r.type, r.payee, r.purpose, r.cat); if (k) { learned.add(k); r.rule = k; } }
+      if (I.learn && r.changed) { const k = learn(S(), r.type, r.payee, r.purpose, r.cat, r.to); if (k) { learned.add(k); r.rule = k; } }
       const e = rowToEntry(S(), I, r, now + n), ex = S().entries.findIndex(x => x.id === e.id);
       if (ex >= 0) S().entries[ex] = e; else S().entries.push(e); n++;
     }
+    linkDups(S(), R); inheritFix(S(), new Set(todo.map(r => r.id)));
     save(); if (todo.length) ui.month = todo[0].date.slice(0, 7);
     ui.imp = null; ui.filter = "all"; ui.q = ""; ui.day = null; go("home");
     toast(n + " Buchungen importiert" + (learned.size ? ", " + learned.size + (learned.size > 1 ? " Regeln" : " Regel") + " gemerkt" : ""));

@@ -30,7 +30,7 @@ export const KW = {
     "Versicherungen": "versicherung,allianz,huk,huk-coburg,ergo,axa,debeka,devk,generali,r+v,signal iduna,arag,hansemerkur,cosmosdirekt",
     "Gesundheit": "apotheke,arzt,zahnarzt,praxis,klinik,optik,fielmann,physio",
     "Kleidung": "zalando,h&m,zara,c&a,primark,about you,deichmann,snipes,uniqlo",
-    "Restaurant": "lieferando,wolt,uber eats,restaurant,mcdonalds,mcdonald's,burger king,starbucks,subway,kfc,cafe,pizzeria,imbiss",
+    "Restaurant": "lieferando,wolt,uber eats,bolt food,restaurant,mcdonalds,mcdonald's,burger king,starbucks,subway,kfc,cafe,pizzeria,imbiss",
     "Freizeit": "kino,cinemaxx,cineplex,steam,playstation,nintendo,eventim,ticketmaster,thalia,hugendubel,museum,schwimmbad",
     "Geschenke": "geschenk,blumen,fleurop",
     "Sparen": "sparplan",

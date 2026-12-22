@@ -1,7 +1,7 @@
 // Buchungen: Suche, Filter, Kalender-Heatmap, Fixkosten übernehmen, Liste nach Tagen.
 import { $, esc, fm, fmS, shift, mName, dName, lastDay, pad, centsToInput, newId } from "./util.js";
 import { app, save } from "./store.js";
-import { inMonth, sums, dayTotals } from "./calc.js";
+import { inMonth, sums, dayTotals, fixStatus } from "./calc.js";
 import { ui, render, toast, registerView } from "./ui.js";
 import { rowHTML, wireRows, accName } from "./shared.js";
 
@@ -19,8 +19,7 @@ function heatmap(ym) {
 }
 function render_(el) {
   const F = [["all", "Alle"], ["out", "Ausgaben"], ["in", "Einnahmen"], ["tr", "Umbuchungen"], ["open", "Ohne Kategorie"], ["fix", "Fixkosten"]];
-  const prevFix = inMonth(S(), shift(ui.month, -1)).filter(e => e.fix), have = new Set(inMonth(S(), ui.month).map(e => e.src).filter(Boolean));
-  const carryN = prevFix.filter(e => !have.has(e.src || e.id)).length;
+  const missFix = fixStatus(S(), ui.month).missing, carryN = missFix.length;
   el.innerHTML = `<input type="search" id="q" placeholder="Suchen in allen Monaten" value="${esc(ui.q)}" aria-label="Buchungen durchsuchen">
     <div class="chips" style="margin-top:12px">${F.map(([k, l]) => `<button class="chip${ui.filter === k ? " on" : ""}" data-f="${k}">${l}</button>`).join("")}</div>
     <div id="heatBox">${ui.q ? "" : heatmap(ui.month)}</div>
@@ -50,8 +49,8 @@ function render_(el) {
   wireHeat();
   $("#carry")?.addEventListener("click", () => {
     const last = lastDay(ui.month); let n = 0;
-    for (const e of prevFix) { if (have.has(e.src || e.id)) continue; const day = Math.min(+e.date.slice(8), last);
-      S().entries.push({ ...e, id: newId(), imp: false, open: false, date: ui.month + "-" + pad(day), created: Date.now(), src: e.src || e.id }); n++; }
+    for (const e of missFix) { const day = Math.min(+e.date.slice(8), last);
+      const { bank, ...rest } = e; S().entries.push({ ...rest, id: newId(), imp: false, open: false, date: ui.month + "-" + pad(day), created: Date.now(), src: e.src || e.id }); n++; }
     save(); render(); toast(n + " Fixkosten übernommen");
   });
   draw();

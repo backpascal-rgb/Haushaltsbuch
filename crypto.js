@@ -1,6 +1,6 @@
 // Verschlüsselung: AES-256-GCM. Der Datenschlüssel wird mit Passwort und mit
 // Wiederherstellungsschlüssel verpackt (PBKDF2-SHA-256).
-import { rnd } from "./util.js";
+import { rnd, unb64 } from "./util.js";
 
 export const PW_ITER = 600000, RK_ITER = 150000;
 const subtle = () => globalThis.crypto.subtle;
@@ -29,3 +29,13 @@ export async function unlockPw(meta, pw) { return unwrapK(meta.wp, await kek(pw,
 export async function unlockRK(meta, rk) { return unwrapK(meta.wr, await kek(normRK(rk), meta.rsalt, meta.rit)); }
 export async function setPassword(meta, key, pw, it = PW_ITER) { const salt = rnd(16); return { ...meta, salt, it, wp: await wrapK(key, await kek(pw, salt, it)) }; }
 export async function setRK(meta, key, rk, rit = RK_ITER) { const rsalt = rnd(16); return { ...meta, rsalt, rit, wr: await wrapK(key, await kek(normRK(rk), rsalt, rit)) }; }
+
+// Sicherungsdatei vollständig prüfen und umwandeln, BEVOR irgendetwas auf dem Gerät ersetzt wird. Wirft bei jedem Mangel.
+export function parseBackup(text) {
+  const j = JSON.parse(text); if (!j || j.format !== "haushaltsbuch-backup") throw new Error("format");
+  const bytes = (s, min, max = Infinity) => { const u = unb64(s); if (typeof s !== "string" || u.length < min || u.length > max) throw new Error("bytes"); return u; };
+  const box = (w, min, max) => ({ iv: bytes(w.iv, 12, 12), ct: bytes(w.ct, min, max) });
+  const iter = n => { if (!Number.isInteger(n) || n < 1 || n > 1e7) throw new Error("iter"); return n; };
+  const m = j.meta;
+  return { created: j.created, data: box(j.data, 17), meta: { v: m.v, it: iter(m.it), rit: iter(m.rit), salt: bytes(m.salt, 16, 16), rsalt: bytes(m.rsalt, 16, 16), wp: box(m.wp, 48, 48), wr: box(m.wr, 48, 48), at: Date.now() } };
+}

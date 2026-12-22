@@ -1,15 +1,15 @@
 // Sperrbildschirm: Einrichten, Entsperren, Passwort vergessen, Wiederherstellungsschlüssel, Ersteinrichtung der Konten, Sicherungen.
-import { $, esc, b64, unb64, today, parseSigned, fm } from "./util.js";
+import { $, esc, b64, today, parseSigned, fm } from "./util.js";
 import { icon } from "./icons.js";
-import { newDataKey, makeMeta, unlockPw, unlockRK, setPassword, genRK, fmtRK, normRK, encJSON, decJSON } from "./crypto.js";
-import { kvGet, kvPut, kvPutMany, kvClear } from "./db.js";
+import { newDataKey, makeMeta, unlockPw, unlockRK, setPassword, genRK, fmtRK, normRK, encJSON, decJSON, parseBackup } from "./crypto.js";
+import { kvGet, kvPut, kvDel, kvPutMany, kvReplaceAll, kvClear } from "./db.js";
 import { app, freshState, migrate, flush, save } from "./store.js";
 import { ui, render, toast, closeDrawer, closeSheet } from "./ui.js";
 import { APP_VERSION } from "./version.js";
 
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const LOGO = `<div class="logo"><img src="icon-192.png" alt="" width="72" height="72"></div>`;
-let mode = "unlock", msg = "", pendingRK = null;
+let mode = "unlock", msg = "", pendingRK = null, hasBefore = false;
 
 export function showLock(m, message) {
   mode = m; msg = message || "";
@@ -29,6 +29,7 @@ async function loadWith(key) {
   app.S = migrate(data ? await decJSON(data, key) : freshState());
   app.KEY = key; ui.view = "home"; ui.imp = null; ui.month = today().slice(0, 7);
   flush();
+  if (hasBefore) { hasBefore = false; await kvDel("before_restore"); }
   if (!app.S.onboarded) showLock("onboard"); else openApp();
 }
 
@@ -47,7 +48,7 @@ function draw() {
       <form class="stack" id="lf"><input type="text" autocomplete="username" value="Haushaltsbuch" hidden>
       <label class="field"><span>Passwort</span><input type="password" id="p1" autocomplete="current-password" required></label>
       <p class="err" id="lerr">${esc(msg)}</p><button class="btn pri block" id="lgo">Entsperren</button></form>
-      <button class="link" id="forgot">Passwort vergessen?</button>`;
+      <button class="link" id="forgot">Passwort vergessen?</button>${hasBefore ? `<button class="link" id="undoRestore">Doch nicht wiederherstellen – vorherigen Stand zurückholen</button>` : ""}`;
   } else if (mode === "recover") {
     L.innerHTML = `${LOGO}<h1>Passwort zurücksetzen</h1><p>Gib deinen Wiederherstellungsschlüssel ein und lege ein neues Passwort fest.</p>
       <form class="stack" id="lf"><label class="field"><span>Wiederherstellungsschlüssel</span><input id="rk" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXX-XXXX-…" required></label>
@@ -81,8 +82,9 @@ function wire() {
   const L = $("#lock");
   L.querySelector("#forgot")?.addEventListener("click", () => showLock("recover"));
   L.querySelector("#back")?.addEventListener("click", () => showLock("unlock"));
+  L.querySelector("#undoRestore")?.addEventListener("click", () => undoRestore().catch(() => toast("Das hat nicht geklappt. Bitte versuch es noch einmal.")));
   L.querySelector("#restoreBtn")?.addEventListener("click", () => $("#restoreFile").click());
-  L.querySelector("#restoreFile")?.addEventListener("change", ev => restoreBackup(ev.target.files[0]));
+  L.querySelector("#restoreFile")?.addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; restoreBackup(f); });
   L.querySelector("#skip")?.addEventListener("click", () => { app.S.onboarded = true; save(); openApp(); });
   if (mode === "showkey") {
     $("#ack").addEventListener("change", e => { $("#lgo").disabled = !e.target.checked; });
@@ -135,23 +137,34 @@ function wire() {
 }
 
 /* ---------- Sicherungen ---------- */
-const encW = w => ({ iv: b64(w.iv), ct: b64(w.ct) }), decW = w => ({ iv: unb64(w.iv), ct: unb64(w.ct) });
+const encW = w => ({ iv: b64(w.iv), ct: b64(w.ct) });
+// „Letzte Sicherung“ setzt erst der Aufrufer, wenn die Datei wirklich gespeichert oder geteilt wurde.
 export async function makeBackup() {
-  app.S.lastBackup = Date.now(); await flush();
-  const meta = await kvGet("meta"), data = await kvGet("data");
-  return JSON.stringify({ format: "haushaltsbuch-backup", v: 1, app: APP_VERSION, created: new Date().toISOString(),
+  await flush();
+  const at = Date.now(), meta = await kvGet("meta"), data = await encJSON({ ...app.S, lastBackup: at }, app.KEY);
+  const text = JSON.stringify({ format: "haushaltsbuch-backup", v: 1, app: APP_VERSION, created: new Date(at).toISOString(),
     meta: { v: meta.v, it: meta.it, rit: meta.rit, salt: b64(meta.salt), rsalt: b64(meta.rsalt), wp: encW(meta.wp), wr: encW(meta.wr) }, data: encW(data) });
+  return { text, at };
 }
+// Der bisherige Stand bleibt als "before_restore" liegen, bis sich die Sicherung erfolgreich entsperren ließ.
 export async function restoreBackup(file) {
   if (!file) return;
-  let j;
-  try { j = JSON.parse(await file.text()); if (j.format !== "haushaltsbuch-backup") throw 0; } catch (e) { return toast("Das ist keine Haushaltsbuch-Sicherung."); }
+  let b;
+  try { b = parseBackup(await file.text()); } catch (e) { return toast("Diese Datei ist keine gültige oder eine beschädigte Sicherung. Es wurde nichts geändert."); }
   if ((await kvGet("meta")) && !confirm("Die Sicherung ersetzt ALLE Daten auf diesem Gerät. Danach entsperrst du mit dem Passwort, das zum Zeitpunkt der Sicherung galt. Fortfahren?")) return;
-  const m = j.meta;
-  await kvClear();
-  await kvPutMany({ meta: { v: m.v, it: m.it, rit: m.rit, salt: unb64(m.salt), rsalt: unb64(m.rsalt), wp: decW(m.wp), wr: decW(m.wr), at: Date.now() }, data: decW(j.data) });
+  if (app.KEY) await flush();
   app.KEY = null; app.S = null; ui.imp = null; $("#view").innerHTML = "";
-  showLock("unlock", "Sicherung vom " + new Date(j.created).toLocaleDateString("de-DE") + " geladen. Entsperre mit dem damaligen Passwort.");
+  const meta = await kvGet("meta"), data = await kvGet("data"), before = (await kvGet("before_restore")) || (meta && data ? { meta, data } : null);
+  try { await kvReplaceAll({ meta: b.meta, data: b.data, ...(before ? { before_restore: before } : {}) }); }
+  catch (e) { return showLock(meta ? "unlock" : "setup", "Wiederherstellen fehlgeschlagen. Es wurde nichts geändert."); }
+  hasBefore = !!before;
+  showLock("unlock", "Sicherung vom " + new Date(b.created).toLocaleDateString("de-DE") + " geladen. Entsperre mit dem damaligen Passwort.");
 }
-export async function wipeAll() { app.KEY = null; app.S = null; await kvClear(); showLock("setup", "Alle Daten wurden gelöscht."); }
+async function undoRestore() {
+  const before = await kvGet("before_restore"); if (!before) return;
+  await kvReplaceAll(before); hasBefore = false;
+  showLock("unlock", "Dein vorheriger Stand ist zurück. Entsperre mit deinem bisherigen Passwort.");
+}
+export async function initRestoreState() { hasBefore = !!(await kvGet("before_restore")); }
+export async function wipeAll() { app.KEY = null; app.S = null; await kvClear(); hasBefore = false; showLock("setup", "Alle Daten wurden gelöscht."); }
 export function showNewKey(rk) { pendingRK = rk; showLock("showkey"); }

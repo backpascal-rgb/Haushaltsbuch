@@ -21,4 +21,6 @@ export const kvGet = k => kv("readonly", s => s.get(k));
 export const kvPut = (k, v) => kv("readwrite", s => s.put(v, k));
 export const kvDel = k => kv("readwrite", s => s.delete(k));
 export const kvClear = () => kv("readwrite", s => s.clear());
+// Alles ersetzen in EINER Transaktion: Entweder steht danach der neue Stand komplett da oder unverändert der alte.
+export const kvReplaceAll = obj => kv("readwrite", s => { s.clear(); for (const [k, v] of Object.entries(obj)) s.put(v, k); });
 export const kvPutMany = obj => kv("readwrite", s => { for (const [k, v] of Object.entries(obj)) s.put(v, k); });

@@ -106,7 +106,9 @@ async def main():
                 await pg.evaluate(f"document.querySelector('#tiles').scrollLeft={x}"); await pg.wait_for_timeout(120)
                 if i in (0, 3, 4, 5, 8): await shot(pg, f"11-tile{i}")
             # Buchungen + Heatmap (November)
-            await pg.click('.tabs [data-v="list"]'); await pg.click("#mPrev"); await pg.wait_for_timeout(150); await shot(pg, "12-list", True)
+            await pg.click('.tabs [data-v="list"]')
+            while (await pg.inner_text("#ttl span")) != "November 2026": await pg.click("#mPrev")
+            await pg.wait_for_timeout(150); await shot(pg, "12-list", True)
             await pg.click('[data-day="2026-11-24"]'); assert await pg.locator("#lres .sw").count() == 1; await pg.click('.tabs [data-v="list"]')
             # Budgets
             await pg.click('.tabs [data-v="budget"]'); await pg.wait_for_timeout(150); await shot(pg, "13-budget", True)
@@ -120,8 +122,21 @@ async def main():
             await pg.locator('[data-rn="out"]').nth(1).fill("Supermarkt"); await pg.locator('[data-rn="out"]').nth(1).press("Enter"); await pg.locator('[data-rn="out"]').nth(1).blur(); await pg.wait_for_timeout(200)
             # Sicherung
             await pg.click("#menuBtn"); await pg.click('[data-go="backup"]')
+            # Abgebrochenes Teilen zählt nicht als Sicherung
+            await pg.evaluate("() => { navigator.canShare = () => true; navigator.share = async () => { throw new DOMException('x', 'AbortError'); }; }")
+            await pg.click("#bMake"); await pg.wait_for_timeout(500); assert "noch nie" in await pg.inner_text("#view")
+            await pg.evaluate("navigator.canShare = undefined")
             async with pg.expect_download() as dl: await pg.click("#bMake")
             bk = os.path.join(tmp, "backup.json"); await (await dl.value).save_as(bk)
+            # Beschädigte Sicherung ändert nichts
+            bad = os.path.join(tmp, "kaputt.json"); open(bad, "w").write('{"format":"haushaltsbuch-backup","v":1,"meta":{"v":1,"salt":"AAAA"}}')
+            await pg.set_input_files("#bFile", bad); await pg.wait_for_selector("#toast.show >> text=nichts geändert")
+            assert await pg.evaluate("import('./db.js').then(async d => !!(await d.kvGet('meta')) && !!(await d.kvGet('data')))")
+            # Lesbare Sicherung einspielen und doch zurück zum vorherigen Stand
+            pg.once("dialog", lambda d: asyncio.ensure_future(d.accept())); await pg.set_input_files("#bFile", bk)
+            await pg.wait_for_selector("#undoRestore"); await pg.click("#undoRestore"); await pg.wait_for_selector("#lerr >> text=vorheriger Stand")
+            await pg.fill("#p1", "mein geheimes buch"); await pg.click("#lgo"); await pg.wait_for_selector("#app:not([hidden])", timeout=60000)
+            assert not await pg.evaluate("import('./db.js').then(d => d.kvGet('before_restore'))")
             # Sperren, falsches/richtiges Passwort, vergessen
             await pg.click("#lockBtn"); await pg.wait_for_selector("#p1")
             await pg.fill("#p1", "falsches passwort"); await pg.click("#lgo"); await pg.wait_for_selector("#lerr:not(:empty)", timeout=60000)
