@@ -100,6 +100,14 @@ export function inheritFix(S, ids) {
   for (const ym of months) for (const [, c] of fixStatus(S, ym).matched) if (ids.has(c.id) && c.type !== "tr") c.fix = true;
 }
 
+// Was im Monat übrig bleibt. Im laufenden Monat sind Fixkosten, die noch fehlen, schon abgezogen –
+// sonst sieht der Monatsanfang zu gut aus.
+export function monthLeft(S, ym, now = todayStr()) {
+  const { i, o } = sums(inMonth(S, ym));
+  const openFix = ym === now.slice(0, 7) ? fixStatus(S, ym).missing.reduce((s, e) => s + (e.type === "out" ? e.amount : 0), 0) : 0;
+  return { i, o, openFix, left: i - o - openFix };
+}
+
 /* ---------- Bilanz und Statistik ---------- */
 // Monate im Jahr von ym, für die es Buchungen geben kann (ab der ersten Buchung) – Teiler für Durchschnitte.
 export function monthsWithData(S, ym) {

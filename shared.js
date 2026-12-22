@@ -11,12 +11,14 @@ export function catIcon(cat, size = 36) {
 }
 export const accName = id => (app.S.accounts.find(a => a.id === id) || {}).name || "Anderes Konto";
 export function entryTitle(e) { return e.type === "tr" ? TR : e.cat; }
+// In Listen steht oben, WO das Geld hinging (Händler oder Notiz), die Kategorie darunter.
+export const rowTitle = e => (e.type === "tr" ? TR : (e.payee || e.memo || "").split("//")[0].trim() || e.cat);
 export function entrySub(e, withDate) {
   const multi = app.S.accounts.filter(a => a.kind !== "depot").length > 1;
-  let sub = e.memo || "";
-  if (e.splits && e.splits.length) sub = e.splits.map(s => s.cat).join(", ") + (sub ? " · " + sub : "");
+  const t = rowTitle(e), cat = e.splits && e.splits.length ? e.splits.map(s => s.cat).join(", ") : e.cat;
+  let sub = [t === e.cat && !(e.splits && e.splits.length) ? "" : cat, e.memo && e.memo !== t && e.memo !== e.payee ? e.memo : ""].filter(Boolean).join(" · ");
   if (e.type === "tr") sub = accName(e.acc) + " → " + (e.to ? accName(e.to) : "Anderes Konto") + (e.memo ? " · " + e.memo : "");
-  else if (multi) sub = accName(e.acc) + (sub ? " · " + sub : "");
+  else if (multi) sub = (sub ? sub + " · " : "") + accName(e.acc);
   if (withDate) sub = dShort(e.date) + (sub ? " · " + sub : "");
   return sub;
 }
@@ -27,7 +29,7 @@ export function amountHTML(e) {
 export function rowHTML(e, withDate) {
   const c = e.type === "tr" ? TR : e.splits && e.splits.length ? SPLIT : e.cat;
   return `<div class="sw" data-id="${esc(e.id)}"><div class="swbg"><span class="swe">${icon("edit", 20)}Ändern</span><button class="swd" tabindex="-1">Löschen${icon("trash", 20)}</button></div>
-    <div class="row" role="button" tabindex="0" aria-label="${esc(entryTitle(e))} ${esc(fm(e.amount))}">${catIcon(c)}<span class="rt"><b>${esc(entryTitle(e))}${e.open ? '<span class="tag open">offen</span>' : ""}${e.fix ? '<span class="tag">fix</span>' : ""}</b><small>${esc(entrySub(e, withDate))}</small></span>${amountHTML(e)}</div></div>`;
+    <div class="row" role="button" tabindex="0" aria-label="${esc(rowTitle(e))} ${esc(fm(e.amount))}">${catIcon(c)}<span class="rt"><b><span class="nm">${esc(rowTitle(e))}</span>${e.open ? '<span class="tag open">offen</span>' : ""}${e.fix ? '<span class="tag">fix</span>' : ""}</b><small>${esc(entrySub(e, withDate))}</small></span>${amountHTML(e)}</div></div>`;
 }
 
 // Wischen: nach links = löschen (ganz durch oder Knopf), nach rechts = bearbeiten. Tippen = Detailansicht.

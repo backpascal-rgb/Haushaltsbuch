@@ -10,6 +10,7 @@ export function registerView(name, def) { views[name] = def; }
 export function render() {
   if (!app.S) return;
   const v = views[ui.view] || views.home, t = $("#ttl");
+  document.body.dataset.view = ui.view; paintBar();
   t.innerHTML = v.month
     ? `<button id="mPrev" aria-label="Vormonat">‹</button><span>${esc(mName(ui.month))}</span><button id="mNext" aria-label="Folgemonat">›</button>`
     : `<span>${esc(v.title || "")}</span>`;
@@ -18,6 +19,11 @@ export function render() {
   document.querySelectorAll(".tabs [data-v]").forEach(b => { const on = b.dataset.v === ui.view; b.classList.toggle("on", on); on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); });
   document.querySelectorAll(".panel [data-go]").forEach(b => b.classList.toggle("on", b.dataset.go === ui.view));
   v.render($("#view"));
+}
+// Farbe der iPhone-Statusleiste an den Kopf der Ansicht anpassen
+export function paintBar() {
+  const locked = $("#app").hidden, c = getComputedStyle(document.documentElement).getPropertyValue(!locked && ui.view === "home" ? "--hero" : "--bg").trim();
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m => { m.content = c; });
 }
 export function go(v) { ui.view = v; if (v !== "import") ui.imp = null; closeDrawer(); render(); window.scrollTo(0, 0); }
 export function keep(fn) { const y = window.scrollY; fn(); window.scrollTo(0, y); }

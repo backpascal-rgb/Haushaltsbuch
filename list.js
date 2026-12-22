@@ -23,7 +23,7 @@ function render_(el) {
   el.innerHTML = `<input type="search" id="q" placeholder="Suchen in allen Monaten" value="${esc(ui.q)}" aria-label="Buchungen durchsuchen">
     <div class="chips" style="margin-top:12px">${F.map(([k, l]) => `<button class="chip${ui.filter === k ? " on" : ""}" data-f="${k}">${l}</button>`).join("")}</div>
     <div id="heatBox">${ui.q ? "" : heatmap(ui.month)}</div>
-    ${carryN ? `<div class="banner"><span>${carryN} Fixkosten aus ${esc(mName(shift(ui.month, -1), { month: "long" }))} übernehmen?</span><button id="carry">Übernehmen</button></div>` : ""}
+    ${carryN ? `<div class="banner"><span>${carryN} ${carryN > 1 ? "Fixkosten" : "Fixkostenbuchung"} aus ${esc(mName(shift(ui.month, -1), { month: "long" }))} übernehmen?</span><button id="carry">Übernehmen</button></div>` : ""}
     <div id="lres"></div>`;
   const draw = () => {
     const q = ui.q.trim().toLowerCase(), f = ui.filter;

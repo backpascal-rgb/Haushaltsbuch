@@ -4,7 +4,7 @@ import { icon } from "./icons.js";
 import { newDataKey, makeMeta, unlockPw, unlockRK, setPassword, genRK, fmtRK, normRK, encJSON, decJSON, parseBackup } from "./crypto.js";
 import { kvGet, kvPut, kvDel, kvPutMany, kvReplaceAll, kvClear } from "./db.js";
 import { app, freshState, migrate, flush, save } from "./store.js";
-import { ui, render, toast, closeDrawer, closeSheet } from "./ui.js";
+import { ui, render, toast, closeDrawer, closeSheet, paintBar } from "./ui.js";
 import { APP_VERSION } from "./version.js";
 
 const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -14,7 +14,7 @@ let mode = "unlock", msg = "", pendingRK = null, hasBefore = false;
 export function showLock(m, message) {
   mode = m; msg = message || "";
   $("#app").hidden = true; closeDrawer(); closeSheet();
-  $("#lock").hidden = false; draw();
+  $("#lock").hidden = false; paintBar(); draw();
 }
 export function lock() {
   if (!app.KEY) return;

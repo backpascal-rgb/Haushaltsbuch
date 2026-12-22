@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { app, freshState, migrate, renameCat } from "./store.js";
 import { buildRows, classify, learn, linkDups, markDups, rowToEntry } from "./importer.js";
-import { fixStatus, inheritFix, inDaily, monthsWithData } from "./calc.js";
+import { fixStatus, inheritFix, inDaily, monthLeft, monthsWithData } from "./calc.js";
 import { newDataKey, makeMeta, encJSON, parseBackup } from "./crypto.js";
 import { b64 } from "./util.js";
 
@@ -63,4 +63,11 @@ test("Monatsschnitt teilt nur durch Monate mit Daten", () => {
 });
 test("Uber Eats ist Restaurant, Uber bleibt Mobilität", () => {
   const S = freshState(0); assert.equal(classify(S, "out", "UBER EATS", "").cat, "Restaurant"); assert.equal(classify(S, "out", "UBER *TRIP", "").cat, "Mobilität");
+});
+test("Startseite: fehlende Fixkosten sind nur im laufenden Monat abgezogen", () => {
+  const S = freshState(0); S.entries = [E({ cat: "Wohnen", amount: 85000, date: "2026-11-01", memo: "Miete", fix: true }), E({ type: "in", cat: "Gehalt", amount: 300000, date: "2026-12-01" })];
+  assert.deepEqual(monthLeft(S, "2026-12", "2026-12-02"), { i: 300000, o: 0, openFix: 85000, left: 215000 });
+  S.entries.push(E({ cat: "Wohnen", amount: 85000, date: "2026-12-03", payee: "Vermieter", imp: true }));
+  assert.equal(monthLeft(S, "2026-12", "2026-12-04").openFix, 0); assert.equal(monthLeft(S, "2026-12", "2026-12-04").left, 215000);
+  assert.equal(monthLeft(S, "2026-12", "2027-01-04").openFix, 0);
 });

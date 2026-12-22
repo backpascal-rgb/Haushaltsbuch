@@ -2,16 +2,16 @@
 import { $, esc, fm, fm0, shift, mName, today, parseAmt, centsToInput, newId } from "./util.js";
 import { icon } from "./icons.js";
 import { app, save, allCats, meta } from "./store.js";
-import { budgetSummary, budgetFor, spentBy, carry, reservesMonthly, inDaily, firstDate } from "./calc.js";
+import { budgetSummary, budgetFor, spentBy, carry, reservesMonthly, inDaily, firstDate, freeToday } from "./calc.js";
 import { ui, render, toast, registerView, openSheet, closeSheet, keep } from "./ui.js";
 import { catIcon } from "./shared.js";
 
 const S = () => app.S;
 const C = 2 * Math.PI * 26;
 function ring(c) {
-  const r = c.avail > 0 ? c.spent / c.avail : 0, over = r > 1, m = meta(c.cat);
+  const r = c.avail > 0 ? c.spent / c.avail : 0, over = r > 1, warn = !over && r >= 0.8 && inDaily(S(), c.cat), m = meta(c.cat);
   return `<button class="ring c${m.c}" data-b="${esc(c.cat)}" aria-label="${esc(c.cat)}: ${esc(fm(c.spent))} von ${esc(fm(c.avail))}">
-    <svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><circle cx="32" cy="32" r="26" class="rbg"/><circle cx="32" cy="32" r="26" class="rfg${over ? " over" : ""}" stroke-dasharray="${(Math.min(1, r) * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>
+    <svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><circle cx="32" cy="32" r="26" class="rbg"/><circle cx="32" cy="32" r="26" class="rfg${over ? " over" : warn ? " warn" : ""}" stroke-dasharray="${(Math.min(1, r) * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 32 32)"/>
     <text x="32" y="36" text-anchor="middle">${Math.round(r * 100)}%</text></svg>
     <b>${esc(c.cat)}</b><small class="${over ? "bad" : ""}">${over ? esc(fm0(c.spent - c.avail)) + " drüber" : esc(fm0(c.avail - c.spent)) + " frei"}</small></button>`;
 }
@@ -20,13 +20,13 @@ function raster(ym) {
   const months = [...Array(6)].map((_, k) => shift(ym, k - 5)).filter(m => m >= f0 || m === ym);
   const cats = new Set(); for (const m of months) for (const c of budgetSummary(S(), m).cats) cats.add(c.cat);
   if (!cats.size) return "";
-  const rows = [...cats].map(cat => `<span class="rc">${catIcon(cat, 22)}<span>${esc(cat)}</span></span>` + months.map(m => {
+  const rows = [...cats].map(cat => `<span class="rc"><span>${esc(cat)}</span></span>` + months.map(m => {
     const b = budgetFor(S(), m, cat) + carry(S(), m, cat), s = spentBy(S(), m)[cat] || 0;
     if (b <= 0 || m > cur) return `<span class="cell"></span>`;
     const r = s / b, cls = r > 1 ? "over" : m === cur ? "now" : "ok";
     return `<span class="cell ${cls}" title="${esc(mName(m))}: ${esc(fm(s))} von ${esc(fm(b))}">${Math.round(r * 100)}</span>`; }).join("")).join("");
   return `<section class="sec"><div class="sh"><h2>Monatsübersicht</h2><span class="hint" style="margin:0">% des Budgets</span></div>
-    <div class="card"><div class="raster" style="grid-template-columns:minmax(0,1.6fr) repeat(${months.length},minmax(0,1fr))"><span></span>${months.map(m => `<span class="mh">${esc(mName(m, { month: "short" }).replace(".", ""))}</span>`).join("")}${rows}</div>
+    <div class="card"><div class="raster" style="grid-template-columns:minmax(0,2.4fr) repeat(${months.length},minmax(0,1fr))"><span></span>${months.map(m => `<span class="mh">${esc(mName(m, { month: "short" }).replace(".", ""))}</span>`).join("")}${rows}</div>
     <p class="legend"><span><i class="ok"></i>eingehalten</span><span><i class="over"></i>überschritten</span><span><i class="now"></i>läuft noch</span></p></div></section>`;
 }
 function editBudget(cat) {
@@ -73,14 +73,19 @@ function addBudget() {
     <div class="catgrid">${free.map(c => `<button type="button" class="cchip" data-nc="${esc(c)}">${catIcon(c, 24)}<span>${esc(c)}</span></button>`).join("")}</div>`);
   P.querySelectorAll("[data-nc]").forEach(b => b.addEventListener("click", () => editBudget(b.dataset.nc)));
 }
+function freeLine(ym) {
+  const f = ym === today().slice(0, 7) ? freeToday(S()) : null; if (!f) return "";
+  const next = f.daysLeft > 1 ? Math.max(0, Math.floor(f.rest / (f.daysLeft - 1))) : 0;
+  return `<div class="free">${f.free < 0 ? `Heute <b class="num">${esc(fm(-f.free))}</b> über dem Tagesrahmen${next ? `, ab morgen ${esc(fm0(next))} pro Tag` : ""}` : `Heute noch frei: <b class="num">${esc(fm(f.free))}</b>`}</div>`;
+}
 function render_(el) {
   const ym = ui.month, bs = budgetSummary(S(), ym), resM = reservesMonthly(S());
   const unb = Object.entries(bs.byCat).filter(([c]) => !bs.cats.some(x => x.cat === c)).sort((a, b) => b[1] - a[1]);
   const mon = new Date().getMonth() + 1;
-  el.innerHTML = `<div class="tile ${bs.total && bs.spent > bs.total ? "rosa" : "sage"} solo"><span class="l">Budget ${esc(mName(ym))}</span>
+  el.innerHTML = `<div class="tile ${bs.total && bs.spent > bs.total ? "rosa" : "main"} solo"><span class="l">Budget ${esc(mName(ym))}</span>
       <span class="v num">${bs.total ? esc(fm(bs.total - bs.spent)) : "–"}</span>
       <span class="s">${bs.total ? `<span class="num">übrig von ${esc(fm0(bs.total))}</span><span>${Math.round(bs.spent / bs.total * 100)} % verbraucht</span>` : "<span>Noch keine Budgets. Tippe unten auf „Budget festlegen“.</span>"}</span>
-      ${bs.total ? `<div class="track big"><i style="width:${Math.min(100, bs.spent / bs.total * 100).toFixed(1)}%"></i></div>` : ""}</div>
+      ${bs.total ? `<div class="track big"><i style="width:${Math.min(100, bs.spent / bs.total * 100).toFixed(1)}%"></i></div>` : ""}${freeLine(ym)}</div>
     ${bs.cats.length ? `<div class="rings">${bs.cats.map(ring).join("")}</div>` : ""}
     <button class="btn block" id="bAdd" style="margin-top:14px">${icon("plus", 20)} Budget festlegen</button>
     ${raster(ym)}

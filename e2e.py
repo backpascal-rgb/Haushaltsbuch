@@ -25,6 +25,7 @@ async def shot(pg, name, full=False):
     if SHOTS: await pg.screenshot(path=os.path.join(SHOTS, name + ".png"), full_page=full)
 
 async def swipe(pg, sel, dx):
+    await pg.locator(sel).first.evaluate("e => e.scrollIntoView({block: 'center'})")
     box = await pg.locator(sel).first.bounding_box()
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     await pg.mouse.move(x, y); await pg.mouse.down()
@@ -98,13 +99,12 @@ async def main():
             # Links wischen halb = Knopf
             await swipe(pg, "#view .row", -90); await shot(pg, "10-swipe")
             assert "open" in (await pg.locator("#view .sw").first.get_attribute("class"))
-            await pg.locator("#view .sw.open .swd").click(); await pg.wait_for_timeout(250); assert await pg.locator("#view .sw").count() == n_rows - 1
+            await pg.locator("#view .sw.open .swd").click(position={"x": 160, "y": 25}); await pg.wait_for_timeout(250); assert await pg.locator("#view .sw").count() == n_rows - 1
             await pg.click("#tbtn")
             # Kacheln
             await pg.click('.tabs [data-v="home"]'); await pg.evaluate("window.scrollTo(0,0)")
-            for i, x in enumerate([0, 330, 660, 990, 1320, 1650, 1980, 2310, 2640]):
-                await pg.evaluate(f"document.querySelector('#tiles').scrollLeft={x}"); await pg.wait_for_timeout(120)
-                if i in (0, 3, 4, 5, 8): await shot(pg, f"11-tile{i}")
+            home = await pg.inner_text("#view"); assert "bleiben dir bisher" in home or "fehlen dir bisher" in home, home
+            assert "Konten" in home and "Pizza" in home and "Heute noch frei" not in home
             # Buchungen + Heatmap (November)
             await pg.click('.tabs [data-v="list"]')
             while (await pg.inner_text("#ttl span")) != "November 2026": await pg.click("#mPrev")
